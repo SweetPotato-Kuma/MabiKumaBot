@@ -4,7 +4,7 @@ import { beforeEach, describe, it } from "node:test";
 import { COMMANDS, CONSENT_VERSION } from "../src/commands.js";
 import { ALICE, click, componentsOf, fakeSite, find, ids, run, slash, submit, textOf, typing } from "./helpers.js";
 
-const MENU_BUTTONS = ["m:price", "m:fav", "m:ab", "m:erin", "m:set", "m:me"];
+const MENU_BUTTONS = ["m:price", "m:fav", "m:ab", "m:rec", "m:erin", "m:set", "m:me"];
 const EMPTY = { keyword: "", category: "", filterKey: "", exact: false };
 let site;
 
@@ -43,7 +43,7 @@ describe("메뉴", () => {
     const { initial, view } = await run(site, slash());
     assert.equal(initial.type, 4);
     assert.equal(view.flags, 64);
-    assert.deepEqual(ids(view).slice(0, 6), MENU_BUTTONS);
+    assert.deepEqual(ids(view).slice(0, 7), MENU_BUTTONS);
     assert.equal(find(view, "m:price").label, "시세 보기");
     assert.equal(find(view, "m:fav").label, "즐겨찾기 알림");
     assert.match(componentsOf(view).at(-1).url, /ref=bot/);
@@ -93,7 +93,7 @@ describe("동의", () => {
 
   it("알 수 없는 동의 대상은 메뉴로 돌려보내고 등록하지 않는다", async () => {
     const result = await run(site, click("c:ok:evil"));
-    assert.deepEqual(ids(result.view).slice(0, 6), MENU_BUTTONS);
+    assert.deepEqual(ids(result.view).slice(0, 7), MENU_BUTTONS);
     assert.equal(site.users.size, 0);
   });
 
@@ -109,6 +109,38 @@ describe("에린 시계", () => {
     assert.deepEqual(ids(view), ["e:r", "e:share", "m:menu"]);
     const shared = await run(site, click("e:share"));
     assert.equal(shared.view.flags, undefined);
+  });
+});
+
+describe("아르바이트 추천", () => {
+  it("동의 없이 열리고 판매액 순으로 보여 주며 사이트로 이어진다", async () => {
+    const { initial, edit } = await run(site, click("m:rec"));
+    assert.equal(initial.type, 6);
+    assert.deepEqual(site.calls.find((c) => c[0] === "arbeitPicks"), ["arbeitPicks", "고급"]);
+    assert.match(edit.content, /에린 \d\d:\d\d, 고급 600점/);
+    assert.match(edit.content, /1\.\*\* \[식료품점\]\(<https:.*job=grocery.*>\): \*\*123,000\*\* 낙지 30개/);
+    assert.match(edit.content, /\[대장간 · 퍼거스\].*철봉 5개 외 1종/);
+    assert.deepEqual(ids(edit), ["r:l:0", "r:l:1", "r:l:2", "r:r:2", "https://mabi.spkuma.com/arbeit?sort=gold&ref=bot", "m:menu"]);
+  });
+
+  it("고른 등급은 동의한 사용자만 기억하고 다음에 그 등급으로 연다", async () => {
+    await run(site, click("r:l:0"));
+    assert.equal(site.calls.some((c) => c[0] === "updateSettings"), false);
+
+    await register();
+    const { edit } = await run(site, click("r:l:0"));
+    assert.match(edit.content, /초급 240점/);
+    assert.equal(find(edit, "r:l:0").style, 1);
+    assert.deepEqual(site.calls.find((c) => c[0] === "updateSettings"), ["updateSettings", ALICE, { arbeitLevel: "초급" }]);
+    assert.match((await run(site, click("m:rec"))).edit.content, /초급 240점/);
+  });
+
+  it("모집 중인 것이 없으면 다음 모집 시각을, 시세가 없으면 그 사정을 알린다", async () => {
+    site.picks = { open: 0, picks: [], nextOpenAt: 1_800_000_000_000 };
+    assert.match((await run(site, click("m:rec"))).edit.content, /다음 모집 <t:1800000000:R>/);
+    site.picks = { open: 3, picks: [] };
+    assert.match((await run(site, click("m:rec"))).edit.content, /시세를 읽지 못했습니다/);
+    assert.match((await run(site, click("r:l:9"))).view.content, /만료된 단추/);
   });
 });
 
@@ -173,7 +205,7 @@ describe("아르바이트 알림", () => {
     const menu = await run(site, fromArbeit("m:menu"));
     assert.equal(menu.initial.type, 4);
     assert.equal(menu.view.flags, 64);
-    assert.deepEqual(ids(menu.view).slice(0, 6), MENU_BUTTONS);
+    assert.deepEqual(ids(menu.view).slice(0, 7), MENU_BUTTONS);
   });
 
   it("예전 메시지의 단추는 만료로 안내한다", async () => {

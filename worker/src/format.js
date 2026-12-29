@@ -1,3 +1,5 @@
+import { linkButton, row } from "./ui.js";
+
 // 디스코드 메시지 한 통은 2000자까지라 길어지면 나눠 보낸다. 카드는 한 통에 10장까지다.
 const MAX_LENGTH = 1900;
 const MAX_EMBEDS = 10;
@@ -31,15 +33,34 @@ export function chunkMessages(header, lines, footer) {
   return chunks.map((part) => [header, ...part, ...(footer ? [footer] : [])].join("\n"));
 }
 
+/** 이름을 누르면 사이트가 열리게 한다. 주소를 <>로 감싸 디스코드가 미리보기를 붙이지 않게 한다. */
+const siteLink = (label, url) => (url ? `[${label}](<${url}>)` : label);
+
+/** 아르바이트 이름에서 괄호 속 위치를 떼고 사이트로 잇는다. */
+export const siteLabel = ({ label, url }) => siteLink(label.replace(/\([^)]*\)$/, ""), url);
+
+/** 추천 보상 "낙지 30개". 여럿을 섞으면 나머지는 가짓수만 적는다. */
+export const pickText = ({ name, count, others }) =>
+  `${name} ${won(count)}개${others > 0 ? ` 외 ${others}종` : ""}`;
+
+const pickLine = ({ pick }) => (pick ? `\n　추천: ${pickText(pick)}, 약 ${won(pick.gold)}골드` : "");
+
+/** 보고 알림. 항목마다 가장 비싸게 팔리는 보상을 붙이고, 마지막 통에 사이트로 가는 단추를 단다. */
 export function arbeitMessages(alert) {
-  if (!alert.digest) {
-    return alert.entries.map((entry) => `**${entry.label}** 아르바이트를 보고할 수 있습니다.`);
-  }
-  return chunkMessages(
-    "**아르바이트 보고 가능**",
-    alert.entries.map((entry) => `• ${entry.label}`),
-    "",
-  );
+  const messages = alert.digest
+    ? chunkMessages(
+        "**아르바이트 보고 가능**",
+        alert.entries.map((entry) => `• ${siteLink(entry.label, entry.url)}${pickLine(entry)}`),
+        "",
+      )
+    : alert.entries.map(
+        (entry) => `**${siteLink(entry.label, entry.url)}** 아르바이트를 보고할 수 있습니다.${pickLine(entry)}`,
+      );
+  const components = alert.compareUrl ? [row(linkButton("보상 전체 비교", alert.compareUrl))] : [];
+  return messages.map((content, index) => ({
+    content,
+    ...(components.length > 0 && index === messages.length - 1 ? { components } : {}),
+  }));
 }
 
 /**
