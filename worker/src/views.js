@@ -39,6 +39,7 @@ export function menuView(overview, { guildAdmin = false } = {}) {
       button("m:price", "시세 보기", PRIMARY),
       button("m:fav", "즐겨찾기 알림"),
       button("m:ab", "아르바이트 알림"),
+      button("m:rec", "아르바이트 추천"),
       button("m:erin", "에린 시계"),
     ),
     row(

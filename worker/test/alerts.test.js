@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { runArbeitAlerts, runCleanups, runSearchAlerts } from "../src/alerts.js";
 import { msUntilShopReset } from "../src/erin.js";
 import { CONSENT_VERSION } from "../src/commands.js";
-import { chunkMessages, searchAlertMessages } from "../src/format.js";
+import { arbeitMessages, chunkMessages, searchAlertMessages } from "../src/format.js";
 import worker, { runScheduled } from "../src/index.js";
 import { ALICE, BOB, fakeSite } from "./helpers.js";
 
@@ -72,6 +72,27 @@ describe("알림 보내기", () => {
       assert.deepEqual(site.calls[0], ["dueArbeitAlerts", 1_700_000_000_000, 1_700_000_060_000]);
       assert.deepEqual(summary, { users: 0, sent: 0, failed: 0, stopped: 0 });
       assert.equal(requests.length, 0);
+    });
+
+    it("추천 보상과 사이트 주소가 있으면 붙이고, 단추는 마지막 통에만 단다", () => {
+      const pick = { gold: 123000, name: "낙지", count: 30, others: 1 };
+      const url = "https://mabi.spkuma.com/arbeit?job=grocery&ref=bot";
+      const compareUrl = "https://mabi.spkuma.com/arbeit?sort=gold&ref=bot";
+      const entries = [{ label: "식료품점(각 마을)", url, pick }, { label: "주점 · 배리(벨바스트)", url, pick: null }];
+
+      const [digest] = arbeitMessages({ digest: true, compareUrl, entries });
+      assert.equal(
+        digest.content,
+        `**아르바이트 보고 가능**\n• [식료품점(각 마을)](<${url}>)\n　추천: 낙지 30개 외 1종, 약 123,000골드\n• [주점 · 배리(벨바스트)](<${url}>)`,
+      );
+      assert.equal(digest.components[0].components[0].url, compareUrl);
+
+      const each = arbeitMessages({ digest: false, compareUrl, entries });
+      assert.deepEqual(each.map((message) => Boolean(message.components)), [false, true]);
+
+      const many = arbeitMessages({ digest: true, compareUrl, entries: Array.from({ length: 26 }, () => entries[0]) });
+      assert.ok(many.every(({ content }) => content.length <= 2000));
+      assert.deepEqual(many.map((message) => Boolean(message.components)), many.map((_, i) => i === many.length - 1));
     });
 
     it("DM 채널이 없으면 만들어 기억시키고 묶어서 한 번 보낸다", async () => {

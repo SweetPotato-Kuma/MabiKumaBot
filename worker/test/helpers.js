@@ -200,6 +200,22 @@ export function fakeSite() {
       if (site.fail) throw site.fail;
       return site.cards[name] ?? null;
     },
+    picks: null,
+    async arbeitPicks(level) {
+      calls.push(["arbeitPicks", level]);
+      return {
+        level,
+        points: { 초급: 240, 중급: 360, 고급: 600 }[level],
+        open: 2,
+        nextOpenAt: null,
+        url: "https://mabi.spkuma.com/arbeit?sort=gold&ref=bot",
+        picks: [
+          { id: "grocery", label: "식료품점(각 마을)", url: "https://mabi.spkuma.com/arbeit?job=grocery&ref=bot", gold: 123000, name: "낙지", count: 30, others: 0 },
+          { id: "smith-fergus", label: "대장간 · 퍼거스(티르 코네일)", url: "https://mabi.spkuma.com/arbeit?job=smith-fergus&ref=bot", gold: 92600, name: "철봉", count: 5, others: 1 },
+        ],
+        ...site.picks,
+      };
+    },
     async dueArbeitAlerts(from, to) {
       calls.push(["dueArbeitAlerts", from, to]);
       return site.due;

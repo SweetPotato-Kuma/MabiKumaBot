@@ -1,6 +1,7 @@
 import { editOriginal } from "./discord.js";
 import { DEFAULT_HOUR, dailyComponent, dailySettingsView, guildComponent, isGuildAdmin } from "./daily.js";
 import { openPrice, priceComponent, priceModal, priceModalSubmit } from "./price.js";
+import { openPicks, picksComponent } from "./picks.js";
 import { savedComponent, savedList } from "./saved.js";
 import {
   deferred,
@@ -102,6 +103,8 @@ async function openTarget(env, uid, target, now, interaction) {
       return priceModal();
     case "erin":
       return update(erinView(now));
+    case "rec":
+      return deferred("update", () => openPicks(env, uid, now));
     case "fav":
       return personal(env, uid, "fav", () => deferred("update", () => savedList(env, uid)));
     case "ab":
@@ -228,6 +231,9 @@ async function componentResponse(env, interaction, now) {
       break;
     case "a":
       result = await arbeitComponent(env, interaction, act, rest, values);
+      break;
+    case "r":
+      result = await picksComponent(env, interaction, act, rest, now);
       break;
     case "d":
       result = await dailyComponent(env, interaction, act);
